@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Branding generator retired:** the Electron skill no longer describes a global branding kit generator (deleted from HELIX Forge); brand imagery is committed output maintained in each repo's `.github/branding/` kit.
+
 ## [0.4.1] - 2026-12-24
 
 ### Changed
