@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Branding generator retired:** the Electron skill no longer describes a global branding kit generator (deleted from HELIX Forge); brand imagery is committed output maintained in each repo's `.github/branding/` kit.
+- **Naming alignment:** display-name examples updated HELIX Test Lab → HELIX Forge (incl. HF abbreviation) in the platform skill and naming rules.
 - **Docs alignment:** portal Electron packaging page and the branding-kit rule updated to the same committed-assets wording (no generator tool).
 
 ## [0.4.1] - 2026-12-24
