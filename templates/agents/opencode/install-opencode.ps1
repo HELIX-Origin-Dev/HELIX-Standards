@@ -3,21 +3,19 @@ param(
   [string]$ConfigDir = $(if ($env:OPENCODE_CONFIG_DIR) { $env:OPENCODE_CONFIG_DIR } elseif ($env:XDG_CONFIG_HOME) { Join-Path $env:XDG_CONFIG_HOME 'opencode' } else { Join-Path $HOME '.config\opencode' }),
   [string]$StandardsPath = '',
   [string]$WorkspaceAgentsPath = '',
+  [switch]$LinkCheckout,
+  [switch]$NoDefaultPermissions,
   [switch]$DryRun
 )
 
-# OpenCode installation support: wire the canonical HELIX rules
-# into the global OpenCode config so every session loads them.
-#   1. Copy the universal AGENTS.md template to the global config
-#      dir (loads first, in every session regardless of cwd).
-#   2. Ensure the global config's `instructions` array lists the
-#      live rules file in this checkout, so the standards load
-#      in every session regardless of where it starts.
-#   3. When -WorkspaceAgentsPath is given, wire that AGENTS.md
-#      into the workspace-local .opencode/opencode.jsonc (never
-#      the global config), so workspace rules also load for
-#      sessions rooted in sub-projects below the workspace.
-# Existing config is backed up (.bak-<timestamp>) before edits.
+# OpenCode v2 installation support: install HELIX Origin AGENTS.md,
+# canonical rules, skills, and OpenCode v2 JSON config entries
+# (`instructions`, `skills`, and ordered `permissions` rules).
+#
+# By default, copies rules and skills into the global OpenCode config
+# directory so OpenCode stays self-contained even if the checkout moves.
+# Pass -LinkCheckout to reference the live checkout paths instead.
+# Existing files are backed up (.bak-<timestamp>) before edits.
 
 $ErrorActionPreference = 'Stop'
 
@@ -26,17 +24,25 @@ $RepoRoot = (Resolve-Path (Join-Path $ScriptDir '..\..\..')).Path
 if ($StandardsPath) {
   $RepoRoot = (Resolve-Path $StandardsPath).Path
 }
-$RulesPath = Join-Path $RepoRoot 'rules\helix-standards.md'
+$HelperScript = Join-Path $ScriptDir 'update-opencode-config.mjs'
+$RulesSrc = Join-Path $RepoRoot 'rules\helix-standards.md'
+$SkillsSrc = Join-Path $RepoRoot 'skills'
 $TemplateAgents = Join-Path $RepoRoot 'templates\agents\AGENTS.md'
-if (-not (Test-Path -LiteralPath $RulesPath)) {
-  throw "helix-standards rules not found: $RulesPath"
+
+if (-not (Test-Path -LiteralPath $HelperScript)) {
+  throw "OpenCode config helper not found: $HelperScript"
+}
+if (-not (Test-Path -LiteralPath $RulesSrc)) {
+  throw "helix-standards rules not found: $RulesSrc"
+}
+if (-not (Test-Path -LiteralPath $SkillsSrc)) {
+  throw "helix-standards skills directory not found: $SkillsSrc"
 }
 if (-not (Test-Path -LiteralPath $TemplateAgents)) {
   throw "AGENTS.md template not found: $TemplateAgents"
 }
-
-function JsonString([string]$Value) {
-  return ($Value | ConvertTo-Json -Compress)
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  throw 'node is required to update OpenCode v2 JSON config files.'
 }
 
 function Backup-Once([string]$Path) {
@@ -52,8 +58,17 @@ function Backup-Once([string]$Path) {
   }
 }
 
+function Find-ConfigFile([string]$Dir) {
+  foreach ($candidate in @('opencode.jsonc', 'opencode.json')) {
+    $candidatePath = Join-Path $Dir $candidate
+    if (Test-Path -LiteralPath $candidatePath) { return $candidatePath }
+  }
+  return $null
+}
+
 Write-Host "ConfigDir:       $ConfigDir"
-Write-Host "Standards rules: $RulesPath"
+Write-Host "Standards root:  $RepoRoot"
+Write-Host "Install mode:    $(if ($LinkCheckout) { 'link-checkout' } else { 'copy' })"
 Write-Host "Workspace AGENTS: $(if ($WorkspaceAgentsPath) { $WorkspaceAgentsPath } else { '(not added)' })"
 
 # 1. Global AGENTS.md (universal template).
@@ -75,68 +90,98 @@ if ($agentsSame) {
   }
 }
 
-function Ensure-InstructionPaths([string]$File, [string[]]$Paths) {
-  if (-not (Test-Path -LiteralPath $File)) {
-    $entries = ($Paths | ForEach-Object { '    ' + (JsonString $_) }) -join ",`n"
-    $content = "{`n  `"$schema`": `"https://opencode.ai/config.json`",`n  `"instructions`": [`n$entries`n  ]`n}`n"
-    if ($DryRun) {
-      Write-Host "[dry-run] create $File with instructions"
-    } else {
-      New-Item -ItemType Directory -Path (Split-Path -Parent $File) -Force | Out-Null
-      Set-Content -LiteralPath $File -Value $content -Encoding utf8
-      Write-Host "[OK] created $File with instructions"
-    }
-    return
+# 2. Rules & skills paths (copied into ConfigDir by default).
+if ($LinkCheckout) {
+  $effectiveRules = $RulesSrc
+  $effectiveSkills = $SkillsSrc
+} else {
+  $effectiveRules = Join-Path $ConfigDir 'rules\helix-standards.md'
+  $effectiveSkills = Join-Path $ConfigDir 'skills'
+
+  $rulesSame = $false
+  if (Test-Path -LiteralPath $effectiveRules) {
+    $rulesSame = ((Get-FileHash -LiteralPath $effectiveRules).Hash -eq (Get-FileHash -LiteralPath $RulesSrc).Hash)
   }
-  $text = Get-Content -LiteralPath $File -Raw
-  $missing = @($Paths | Where-Object {
-    $candidate = $_
-    -not ($text.Contains($candidate) -or $text.Contains($candidate.Replace('\', '\\')))
-  })
-  if ($missing.Count -eq 0) {
-    Write-Host "[OK] instructions already wired in $File"
-    return
-  }
-  Backup-Once $File
-  if ($DryRun) {
-    Write-Host "[dry-run] add to instructions in ${File}: $($missing -join ', ')"
-    return
-  }
-  $added = ($missing | ForEach-Object { '    ' + (JsonString $_) }) -join ",`n"
-  if ($text -match '"instructions"\s*:\s*\[') {
-    $text = [regex]::Replace($text, '("instructions"\s*:\s*\[)', "`$1`n$added,", 1)
+  if ($rulesSame) {
+    Write-Host '[OK] global rules\helix-standards.md already matches the checkout'
   } else {
-    $text = [regex]::Replace($text, '^\{', "{`n  `"instructions`": [`n$added`n  ],", 1)
+    Backup-Once $effectiveRules
+    if ($DryRun) {
+      Write-Host "[dry-run] copy $RulesSrc -> $effectiveRules"
+    } else {
+      New-Item -ItemType Directory -Path (Split-Path -Parent $effectiveRules) -Force | Out-Null
+      Copy-Item -LiteralPath $RulesSrc -Destination $effectiveRules -Force
+      Write-Host "[OK] installed rules -> $effectiveRules"
+    }
   }
-  Set-Content -LiteralPath $File -Value $text -Encoding utf8 -NoNewline
-  Write-Host "[OK] instructions added to $File"
+
+  Get-ChildItem -LiteralPath $SkillsSrc -Directory | Where-Object {
+    Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md')
+  } | ForEach-Object {
+    $destDir = Join-Path $effectiveSkills $_.Name
+    if ($DryRun) {
+      Write-Host "[dry-run] sync skill $($_.FullName) -> $destDir"
+    } else {
+      New-Item -ItemType Directory -Path $effectiveSkills -Force | Out-Null
+      if (Test-Path -LiteralPath $destDir) {
+        Remove-Item -LiteralPath $destDir -Recurse -Force
+      }
+      Copy-Item -LiteralPath $_.FullName -Destination $destDir -Recurse -Force
+      Write-Host "[OK] installed skill -> $destDir"
+    }
+  }
 }
 
-function Find-ConfigFile([string]$Dir) {
-  foreach ($candidate in @('opencode.jsonc', 'opencode.json')) {
-    $candidatePath = Join-Path $Dir $candidate
-    if (Test-Path -LiteralPath $candidatePath) { return $candidatePath }
-  }
-  return $null
-}
-
-# 2. instructions wiring in the global config (rules only; the
-#    workspace AGENTS.md belongs in local config, step 3).
-$wantPaths = @($RulesPath)
+# 3. Wire instructions, skills, and permissions in OpenCode v2 config.
 $globalConfig = Find-ConfigFile $ConfigDir
 if (-not $globalConfig) { $globalConfig = Join-Path $ConfigDir 'opencode.jsonc' }
-Ensure-InstructionPaths $globalConfig $wantPaths
 
-# 3. Workspace-local wiring: <workspace>/.opencode/opencode.jsonc
-#    listing the workspace AGENTS.md, so it loads for sessions
-#    rooted in sub-projects below the workspace too.
+$nodeArgs = @(
+  $HelperScript,
+  '--config', $globalConfig,
+  '--instructions', $effectiveRules,
+  '--skills', $effectiveSkills,
+  '--read-allow', $effectiveRules,
+  '--read-allow', (Join-Path $effectiveSkills '**')
+)
+
+Get-ChildItem -LiteralPath $SkillsSrc -Directory | Where-Object {
+  Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md')
+} | ForEach-Object {
+  $nodeArgs += @('--allow-skill', $_.Name)
+}
+
+if (-not $NoDefaultPermissions) {
+  $nodeArgs += '--include-default-permissions'
+}
+if ($DryRun) {
+  $nodeArgs += '--dry-run'
+}
+
+& node @nodeArgs
+if ($LASTEXITCODE -ne 0) {
+  throw "OpenCode v2 config update failed with exit code $LASTEXITCODE"
+}
+
+# 4. Workspace-local wiring: <workspace>/.opencode/opencode.jsonc
 if ($WorkspaceAgentsPath) {
   $resolvedWorkspaceAgents = (Resolve-Path $WorkspaceAgentsPath).Path
   $workspaceRoot = Split-Path -Parent $resolvedWorkspaceAgents
   $localDir = Join-Path $workspaceRoot '.opencode'
   $localConfig = Find-ConfigFile $localDir
   if (-not $localConfig) { $localConfig = Join-Path $localDir 'opencode.jsonc' }
-  Ensure-InstructionPaths $localConfig @($resolvedWorkspaceAgents)
+  $localArgs = @(
+    $HelperScript,
+    '--config', $localConfig,
+    '--instructions', $resolvedWorkspaceAgents
+  )
+  if ($DryRun) {
+    $localArgs += '--dry-run'
+  }
+  & node @localArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "Workspace OpenCode v2 config update failed with exit code $LASTEXITCODE"
+  }
 }
 
 Write-Host 'OpenCode reloads config live; use /reload only to force a full reload.'

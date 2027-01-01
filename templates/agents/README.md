@@ -9,7 +9,7 @@ Canonical starter files that wire the HELIX Origin standards into the major codi
 | Muse | `copilot/muse-instructions.md` | `.github/muse-instructions.md` |
 | Cursor | `cursor/rules/helix-standards.mdc` | `.cursor/rules/helix-standards.mdc` |
 | Antigravity | (plugin layout) | Install via `scripts/install.ps1` / `scripts/install.sh` (plugin.json + `rules/` + `skills/`) |
-| OpenCode (global) | `opencode/install-opencode.ps1` / `opencode/install-opencode.sh` | Global config dir (`~/.config/opencode/`): universal `AGENTS.md` + `instructions` wiring to this checkout's live `rules/helix-standards.md` (see `opencode/opencode.jsonc.example`) |
+| OpenCode v2 (global) | `opencode/install-opencode.ps1` / `opencode/install-opencode.sh` + `opencode/update-opencode-config.mjs` | Global config dir (`~/.config/opencode/`): copies universal `AGENTS.md`, `rules/helix-standards.md`, and `skills/`, and updates `opencode.json`/`opencode.jsonc` with v2 `instructions`, `skills[]`, and ordered `permissions[]` rules (see `opencode/opencode.jsonc.example`; pass `--link-checkout` / `-LinkCheckout` to reference checkout paths directly) |
 
 Verify after installing: ask the agent a standards question (e.g. "what is the branch lifecycle rule?") and confirm it can cite the canonical rules rather than improvising.
 

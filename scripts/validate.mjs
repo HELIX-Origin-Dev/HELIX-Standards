@@ -46,7 +46,18 @@ const LOCAL_ONLY_BASENAMES = new Set(['HANDOFF.md', 'AGENTS.md', 'CLAUDE.md']);
 
 const TRACKED_LOCAL_ONLY_PREFIXES = ['research/', '.opencode/', '.cursor/', '.continue/', 'logs/', 'release/'];
 
-const STALE_MODEL_PHRASES = ['electron-package', 'macos-build.yml', 'windows-build.yml', 'linux-build.yml', 'dispatch model', 'ELECTRON-STANDARDS.md'];
+const STALE_MODEL_PHRASES = [
+  'electron-package',
+  'macos-build.yml',
+  'windows-build.yml',
+  'linux-build.yml',
+  'dispatch model',
+  'ELECTRON-STANDARDS.md',
+  'gitlab-release.yml',
+  'gitlab-asset-sweep.yml',
+  'gitlab-macos-weekly.yml',
+  'gitlab-promote-rc.yml',
+];
 
 function validatePluginManifest() {
   const errors = [];
@@ -126,29 +137,13 @@ function validateSkillFolders() {
   return errors;
 }
 
-function validatePortalLayout() {
+function validateDocsLayout() {
   const errors = [];
-  // Converted from mdBook: book.toml + docs/SUMMARY.md are replaced
-  // by portal/_config.yml + the portal/_docs collection; the
-  // /health endpoint is generated into _site by the Pages workflow.
-  const portalConfigPath = path.join(repoRoot, 'portal', '_config.yml');
-  if (!fs.existsSync(portalConfigPath)) {
-    errors.push('Missing portal/_config.yml (Obsidian docs site config).');
-  }
-  const cnamePath = path.join(repoRoot, 'portal', 'CNAME');
-  if (!fs.existsSync(cnamePath) || !fs.readFileSync(cnamePath, 'utf8').trim()) {
-    errors.push('Missing or empty portal/CNAME.');
-  }
-  const pagesWorkflowPath = path.join(repoRoot, '.github', 'workflows', 'pages.yml');
-  const pagesWorkflowText = fs.existsSync(pagesWorkflowPath)
-    ? fs.readFileSync(pagesWorkflowPath, 'utf8')
-    : '';
-  if (!pagesWorkflowText.includes('_site/health')) {
-    errors.push('Pages workflow must generate the _site/health endpoint.');
-  }
-  const docsCollectionPath = path.join(repoRoot, 'portal', '_docs');
-  if (!fs.existsSync(docsCollectionPath)) {
-    errors.push('Missing portal/_docs collection.');
+  // Per-repo portal/ and pages.yml were retired in favor of centralized
+  // docs.helix-origin.club plus concise repo-side Markdown under docs/.
+  const docsPath = path.join(repoRoot, 'docs');
+  if (!fs.existsSync(docsPath)) {
+    errors.push('Missing docs/ directory.');
     return errors;
   }
   const mdFiles = [];
@@ -158,16 +153,9 @@ function validatePortalLayout() {
       if (entry.isDirectory()) collect(full);
       else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) mdFiles.push(full);
     }
-  })(docsCollectionPath);
+  })(docsPath);
   if (!mdFiles.length) {
-    errors.push('portal/_docs collection is empty (no Markdown chapters).');
-  }
-  for (const full of mdFiles) {
-    const rel = path.relative(repoRoot, full).replace(/\\/g, '/');
-    const text = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
-    if (!/^---\n/.test(text) || !/\nslug:/.test(text) || !/\ncategory:/.test(text) || !/\nweight:/.test(text)) {
-      errors.push(`${rel} is missing collection front matter (title/slug/category/weight).`);
-    }
+    errors.push('docs/ directory is empty (no Markdown documentation pages).');
   }
   return errors;
 }
@@ -289,7 +277,7 @@ function main() {
     ...validatePluginManifest(),
     ...validateRequiredRulesFile(),
     ...validateSkillFolders(),
-    ...validatePortalLayout(),
+    ...validateDocsLayout(),
     ...scanTextFilesForHardcodedPaths(),
   ];
   checkTrackedLocalOnlyFiles(errors);

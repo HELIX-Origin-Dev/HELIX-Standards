@@ -1,19 +1,47 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // GLOBAL config (~/.config/opencode/opencode.jsonc): wire the
-  // canonical standards into every session on this machine,
-  // regardless of where it starts. Replace the placeholder with
-  // the absolute path of your helix-standards checkout (the
-  // installers in this folder do this for you).
+  // GLOBAL OpenCode v2 config (~/.config/opencode/opencode.jsonc or opencode.json):
+  // wires instructions, skills, and ordered permissions rules so OpenCode loads
+  // HELIX Origin standards in every session. Use install-opencode.sh /
+  // install-opencode.ps1 (backed by update-opencode-config.mjs) to populate these
+  // automatically without clobbering existing settings.
   "instructions": [
-    "<absolute-path-to-helix-standards-checkout>/rules/helix-standards.md"
+    "<config-dir>/rules/helix-standards.md"
+  ],
+  "skills": [
+    "<config-dir>/skills"
+  ],
+  "permissions": [
+    { "action": "read", "resource": "<config-dir>/rules/helix-standards.md", "effect": "allow" },
+    { "action": "read", "resource": "<config-dir>/skills/**", "effect": "allow" },
+    { "action": "skill", "resource": "electron", "effect": "allow" },
+    { "action": "skill", "resource": "git-gh-ops", "effect": "allow" },
+    { "action": "skill", "resource": "helix-platform", "effect": "allow" },
+    { "action": "skill", "resource": "release", "effect": "allow" },
+    { "action": "skill", "resource": "release-notes", "effect": "allow" },
+    { "action": "skill", "resource": "research", "effect": "allow" },
+    { "action": "skill", "resource": "tauri", "effect": "allow" },
+    { "action": "skill", "resource": "verify", "effect": "allow" },
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "read", "resource": "*.pfx", "effect": "deny" },
+    { "action": "shell", "resource": "git status*", "effect": "allow" },
+    { "action": "shell", "resource": "git diff*", "effect": "allow" },
+    { "action": "shell", "resource": "git log*", "effect": "allow" },
+    { "action": "shell", "resource": "git add*", "effect": "ask" },
+    { "action": "shell", "resource": "git commit*", "effect": "ask" },
+    { "action": "shell", "resource": "git push*", "effect": "ask" },
+    { "action": "shell", "resource": "git tag*", "effect": "ask" },
+    { "action": "shell", "resource": "git reset*", "effect": "ask" },
+    { "action": "shell", "resource": "git checkout*", "effect": "ask" },
+    { "action": "shell", "resource": "git clean*", "effect": "ask" }
   ]
 }
 
 // Workspace-local config (<workspace>/.opencode/opencode.jsonc):
-// wire the workspace AGENTS.md THERE, never globally — it then
-// also loads for sessions rooted in sub-projects below the
-// workspace root.
+// wire the workspace AGENTS.md there, never globally, so it also loads
+// for sessions rooted in sub-projects below the workspace root.
 // {
 //   "$schema": "https://opencode.ai/config.json",
 //   "instructions": [

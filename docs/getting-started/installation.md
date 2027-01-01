@@ -55,7 +55,9 @@ scripts\install.bat
 
 ## Option 3: Other Agents (OpenCode, Claude Code, Codex, Cursor, Copilot)
 
-Copy the matching distribution template from `templates/agents/` in this repo into your project's agent configuration location (see `templates/agents/README.md` for the exact target paths). The templates are short pointers to the canonical `rules/helix-standards.md`, so updates flow from this repo.
+For **OpenCode v2**, run `templates/agents/opencode/install-opencode.sh` (macOS/Linux) or `templates/agents/opencode/install-opencode.ps1` (Windows). It installs `AGENTS.md`, `rules/helix-standards.md`, and `skills/` into the global OpenCode config directory (`~/.config/opencode/` by default) and updates `opencode.json`/`opencode.jsonc` via `update-opencode-config.mjs` with valid v2 `instructions`, `skills[]`, and ordered `permissions[]` rules (pass `--link-checkout` / `-LinkCheckout` to reference this checkout directly).
+
+For other agents, copy the matching distribution template from `templates/agents/` in this repo into your project's agent configuration location (see `templates/agents/README.md` for the exact target paths). The templates are short pointers to the canonical `rules/helix-standards.md`, so updates flow from this repo.
 
 To browse everything interactively — rules, skills, agent integrations, templates, and docs — run the cross-platform TUI (PowerShell 7+ on Windows, Linux, and macOS):
 

@@ -60,7 +60,7 @@ src-tauri/
         └── ios.rs            cfg(target_os = "ios") — module exists from day one (§4)
 ```
 
-`taurifier-options.json` beside `src/` is builder-generated per app (all ported CLI options) — never hand-edit it or `generated_inject.rs`; regeneration happens on every Taurifier build.
+`taurifier-options.json` beside `src/` is builder-generated per app (all ported CLI options) — never hand-edit it or `generated_inject.rs`; regeneration happens on every Taurifier build. App profiles declare **`taurifier.json`** (`targetUrl` is optional when a custom `shell` is declared) and opt into standalone companion crates/plugins (`taurifier-crate-adshield`, `taurifier-crate-cache`, `taurifier-crate-worker`, `taurifier-plugin-download-engine`, `taurifier-plugin-mpris`, `taurifier-plugin-tray`); `store.rs` remains the thin shared IPC wrapper over `taurifier-crate-cache` / `taurifier-crate-worker` for any plugin or crate that needs it.
 
 ## 3. Configuration (`tauri.conf.json` + per-OS merges)
 
