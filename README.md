@@ -1,5 +1,13 @@
 # HELIX Standards
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/branding/banners/readme-banner-1280x320-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset=".github/branding/banners/readme-banner-1280x320-light.png">
+    <img src=".github/branding/banners/readme-banner-1280x320-dark.png" alt="HELIX Standards banner" width="100%">
+  </picture>
+</p>
+
 Public engineering standards, reusable agent skills, coding rules, automation templates, and TUI tooling shared across HELIX Origin projects (`https://github.com/HELIX-Origin-Dev/HELIX-Standards`).
 
 Read the hosted overview at [docs.helix-origin.club/developer/standards](https://docs.helix-origin.club/developer/standards).
